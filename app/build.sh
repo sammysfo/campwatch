@@ -8,7 +8,7 @@ mkdir -p build
 swift=(xcrun swiftc -swift-version 5 -target "$(uname -m)-apple-macosx14.0")
 
 if [[ "${1:-}" == test ]]; then
-  $swift Sources/Core.swift Tests/main.swift -o build/tests
+  $swift Sources/{Core,Email}.swift Tests/main.swift -o build/tests
   exec build/tests
 fi
 

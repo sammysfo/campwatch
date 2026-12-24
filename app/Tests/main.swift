@@ -36,6 +36,10 @@ expect(try ReserveCalifornia.parseAvailability(clamped, for: far, today: "2026-1
 expect(Day.bookingOpens(for: "2027-06-26", today: "2026-12-23", lastBookable: "2027-06-20") == nil,
        "no guess when the window isn't whole months")
 
+expect(Email.isAppPassword("abcdefghijklmnop") && Email.isAppPassword("abcd efgh ijkl mnop "), "accepts an app password")
+expect(!["hunter2", "Campsite-2027!xy", "abcdefghijklmno", "abcdefghijklmnopq", ""].contains(where: Email.isAppPassword),
+       "refuses normal passwords")
+
 let parks = try await ReserveCalifornia.parks()
 expect(parks.contains { $0.id == 685 && $0.name == "New Brighton SB" }, "live: park list (\(parks.count) parks)")
 let openings = try await ReserveCalifornia.availability(for: watch)

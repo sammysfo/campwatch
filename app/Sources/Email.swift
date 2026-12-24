@@ -11,6 +11,12 @@ enum Email {
     }
     static var isOn: Bool { !address.isEmpty }
 
+    /// Google's app passwords are 16 letters, often shown with spaces. Normal passwords almost never are.
+    static func isAppPassword(_ text: String) -> Bool {
+        let clean = text.filter { !$0.isWhitespace }
+        return clean.count == 16 && clean.allSatisfy { $0.isASCII && $0.isLetter }
+    }
+
     static func savePassword(_ password: String) throws {
         let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service]
         SecItemDelete(query as CFDictionary)

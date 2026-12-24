@@ -183,6 +183,8 @@ struct SettingsView: View {
     @ViewState private var message = ""
     @ViewState private var busy = false
 
+    private var looksWrong: Bool { !password.isEmpty && !Email.isAppPassword(password) }
+
     var body: some View {
         Form {
             Section {
@@ -199,33 +201,43 @@ struct SettingsView: View {
                     }
             }
             Section {
-                TextField("Gmail address", text: $address)
-                SecureField("App password", text: $password, prompt: Text(Email.isOn ? "Saved" : ""))
-                HStack {
-                    Button("Save and Send Test") { save() }
-                        .disabled(busy || address.isEmpty || (password.isEmpty && !Email.isOn))
-                    if Email.isOn { Button("Turn Off Email", action: turnOff).disabled(busy) }
+                Label {
+                    Text("Don't use your Gmail password. It won't work.").bold()
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 }
-            } header: {
-                Text("Also email me (optional)")
-            } footer: {
-                Text(message).foregroundStyle(.secondary)
-            }
-            Section("What's an app password?") {
-                Text("""
-                    A 16-letter code from Google that lets one app send email from your account. \
-                    It isn't your normal Gmail password, which won't work here.
-                    """)
                 VStack(alignment: .leading, spacing: 6) {
+                    Text("You need an app password: a separate 16-letter code from Google that lets one app send email for you. To get one:")
                     Text("1. Turn on [2-Step Verification](https://myaccount.google.com/signinoptions/two-step-verification) for your Google account, if it isn't on already.")
                     Text("2. Open Google's [App passwords](https://myaccount.google.com/apppasswords) page and sign in.")
                     Text("3. Type a name, such as Campwatch, and click Create.")
-                    Text("4. Copy the code and paste it above. Google only shows it once.")
+                    Text("4. Copy the 16-letter code and paste it below. Google only shows it once.")
                 }
-                Text("Alerts are sent from your Gmail address to itself. The code is kept in your Mac's Keychain, and you can delete it on Google's page at any time.")
-                    .foregroundStyle(.secondary)
+                .font(.callout)
+            } header: {
+                Text("Also email me (optional)")
             }
-            .font(.callout)
+            Section {
+                TextField("Gmail address", text: $address, prompt: Text(verbatim: "you@gmail.com").foregroundStyle(.tertiary))
+                SecureField("16-letter code from Google", text: $password,
+                            prompt: Text(Email.isOn ? "Saved" : "abcd efgh ijkl mnop").foregroundStyle(.tertiary))
+                if looksWrong {
+                    Text("That isn't an app password. It should be exactly 16 letters, with no numbers or symbols. If this is your Gmail password, delete it and follow the steps above.")
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                }
+                HStack {
+                    Button("Save and Send Test") { save() }
+                        .disabled(busy || address.isEmpty || looksWrong || (password.isEmpty && !Email.isOn))
+                    if Email.isOn { Button("Turn Off Email", action: turnOff).disabled(busy) }
+                }
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    if !message.isEmpty { Text(message) }
+                    Text("Alerts are sent from your Gmail address to itself. The code is kept in your Mac's Keychain, and you can delete it on Google's page at any time.")
+                }
+                .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
         .frame(width: 420)
