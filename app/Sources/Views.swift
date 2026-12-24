@@ -98,6 +98,10 @@ struct WatchRow: View {
                 Text("Not checked yet").foregroundStyle(.secondary)
             case .full:
                 Label("Nothing available", systemImage: "moon.zzz").foregroundStyle(.secondary)
+            case .notBookableYet(let opens):
+                Label("Not bookable yet." + (opens.map { " Should open \(Day.pretty($0))." } ?? ""),
+                      systemImage: "calendar.badge.clock")
+                    .foregroundStyle(.secondary)
             case .failed(let message):
                 Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
             case .open(let openings):
