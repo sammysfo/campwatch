@@ -1,0 +1,7 @@
+# Real credentials live here. Never commit it; edit campwatch.env.example instead.
+campwatch.env
+
+.campwatch-state.json
+.venv/
+__pycache__/
+.DS_Store
