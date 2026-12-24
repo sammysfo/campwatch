@@ -22,6 +22,13 @@ struct Park: Identifiable, Hashable {
     let name: String
 }
 
+enum Availability: Equatable {
+    /// One line per type of site that's available; empty if nothing is.
+    case sites([String])
+    /// Too far ahead to book. `opens` is our estimate of the first day it can be booked.
+    case notBookableYet(opens: String?)
+}
+
 struct CampError: LocalizedError {
     let message: String
     init(_ message: String) { self.message = message }
@@ -41,6 +48,20 @@ enum Day {
 
     static func todayInCalifornia() -> String {
         formatter(TimeZone(identifier: "America/Los_Angeles")!).string(from: Date())
+    }
+
+    /// Parks take bookings a set number of months ahead. If `lastBookable` is a whole number of
+    /// months after `today`, `day` should become bookable that many months before it.
+    static func bookingOpens(for day: String, today: String, lastBookable: String) -> String? {
+        let f = formatter(TimeZone(identifier: "UTC")!)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = f.timeZone
+        guard let day = f.date(from: day), let now = f.date(from: today), let last = f.date(from: lastBookable),
+              let months = calendar.dateComponents([.month], from: now, to: last).month, months > 0,
+              calendar.date(byAdding: .month, value: months, to: now) == last,
+              let opens = calendar.date(byAdding: .month, value: -months, to: day)
+        else { return nil }
+        return f.string(from: opens)
     }
 
     static func pretty(_ day: String) -> String {
@@ -79,14 +100,13 @@ enum ReserveCalifornia {
         try parseParks(await request("fd/citypark"))
     }
 
-    /// One line per type of site that's available; empty if nothing is.
-    static func openings(for watch: Watch) async throws -> [String] {
+    static func availability(for watch: Watch) async throws -> Availability {
         let data = try await request("search/place", body: [
             "PlaceId": watch.placeId,
             "StartDate": watch.startDate,
             "Nights": String(watch.nights),
         ])
-        return try parseOpenings(data, for: watch)
+        return try parseAvailability(data, for: watch)
     }
 
     static func parseParks(_ data: Data) throws -> [Park] {
@@ -106,7 +126,9 @@ enum ReserveCalifornia {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    static func parseOpenings(_ data: Data, for watch: Watch) throws -> [String] {
+    static func parseAvailability(
+        _ data: Data, for watch: Watch, today: String = Day.todayInCalifornia()
+    ) throws -> Availability {
         struct Response: Decodable {
             let StartDate: String?
             let SelectedPlace: Place?
@@ -114,6 +136,10 @@ enum ReserveCalifornia {
         struct Place: Decodable {
             let PlaceId: Int
             let Facilities: [String: Facility]?
+            let Restrictions: Restrictions?
+        }
+        struct Restrictions: Decodable {
+            let FutureBookingEnds: String?
         }
         struct Facility: Decodable {
             let Name: String?
@@ -128,15 +154,20 @@ enum ReserveCalifornia {
         guard let place = response.SelectedPlace, place.PlaceId == watch.placeId else {
             throw CampError("Reserve California didn't return this park")
         }
-        // Given a past date, the API silently answers for today instead.
+        // Asked about a date outside the booking window, the API silently answers for the nearest
+        // date inside it: today for past dates, the last bookable day for ones too far ahead.
+        if let last = (place.Restrictions?.FutureBookingEnds?.prefix(10)).map(String.init), last < watch.startDate {
+            return .notBookableYet(
+                opens: Day.bookingOpens(for: watch.startDate, today: today, lastBookable: last))
+        }
         guard response.StartDate?.prefix(10) == watch.startDate[...] else {
             throw CampError("Reserve California answered for a different date")
         }
-        return (place.Facilities ?? [:]).values.flatMap { facility in
+        return .sites((place.Facilities ?? [:]).values.flatMap { facility in
             (facility.UnitTypes ?? [:]).values.compactMap { unit -> String? in
                 guard let count = unit.AvailableCount, count > 0 else { return nil }
                 return "\(count) × \(unit.Name ?? "Site"), \(facility.Name ?? "Campground")"
             }
-        }.sorted()
+        }.sorted())
     }
 }

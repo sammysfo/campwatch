@@ -6,6 +6,7 @@ enum Status: Equatable {
     case waiting
     case open([String])
     case full
+    case notBookableYet(opens: String?)
     case failed(String)
 }
 
@@ -85,8 +86,10 @@ final class Store: ObservableObject {
 
         let result: Status
         do {
-            let openings = try await ReserveCalifornia.openings(for: watch)
-            result = openings.isEmpty ? .full : .open(openings)
+            switch try await ReserveCalifornia.availability(for: watch) {
+            case .sites(let openings): result = openings.isEmpty ? .full : .open(openings)
+            case .notBookableYet(let opens): result = .notBookableYet(opens: opens)
+            }
         } catch {
             result = .failed(error.localizedDescription)
         }
@@ -97,7 +100,7 @@ final class Store: ObservableObject {
 
         switch result {
         case .open(let openings): await alert(id, openings)
-        case .full: update(id) { $0.notified = false; $0.emailed = false }
+        case .full, .notBookableYet: update(id) { $0.notified = false; $0.emailed = false }
         case .waiting, .failed: break
         }
     }
