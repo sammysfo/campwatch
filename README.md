@@ -1,47 +1,31 @@
 # campwatch
 
-A simple laptop "application" to check Reserve California for campsite availability.
+A simple Mac app to check Reserve California for campsite availability.
 
-## What it does
-- Checks Reserve California for availability at one park, for one start date
-- Sends an email when availability appears (one per opening, not one per check)
-- Logs every check to `/tmp/campwatch.run.log`
-- Runs automatically on macOS using a LaunchAgent (launchd)
-
-## Requirements
-- macOS with the Xcode command line tools (`xcode-select --install`), which provide Python 3
-- A Gmail account with an [app password](https://myaccount.google.com/apppasswords) (other SMTP providers work too)
-
-No Python packages to install.
+Pick parks and dates in a small window, and get a notification when a site opens up. It checks every
+10 minutes from the menu bar, even with the window closed (but not while the Mac is asleep).
 
 ## Install
+Needs macOS 14 or later and the Xcode command line tools (`xcode-select --install`).
 ```sh
 git clone https://github.com/sammysfo/campwatch.git
 cd campwatch
-cp campwatch.env.example campwatch.env   # then edit it
-./run_campwatch.sh --dry-run             # try it without sending email
-./install.sh                             # check every 10 minutes
+app/build.sh
 ```
+This builds Campwatch and installs it in `/Applications`. Open it from Spotlight, click **+**, and pick
+a park. In Settings you can have it open when you log in.
 
-`campwatch.env` holds your password and is gitignored. Changes to it apply on the next check.
-
-`./install.sh 120` checks every 2 minutes instead. If you move the folder, run `install.sh` again.
-
-## Choosing a park
-`CW_PLACE_ID` is the number in the park's URL, e.g. 681 in `https://reservecalifornia.com/park/681`.
-
-## Uninstall
-```sh
-launchctl bootout gui/$UID/com.$USER.campwatch
-rm ~/Library/LaunchAgents/com.$USER.campwatch.plist
-```
+## Email alerts (optional)
+In Settings, enter your Gmail address and an [app password](https://myaccount.google.com/apppasswords).
+That's a 16-letter code from Google, not your normal password, and it requires 2-Step Verification.
+It's stored in your Keychain.
 
 ## Tests
 ```sh
-python3 -m unittest
+app/build.sh test
 ```
+These include live queries to Reserve California.
 
 ## Possible Nearterm TODO
-- Support for multiple dates and `PlaceId`'s (watchlist)
 - Daily digest emails
-- iOS/macOS push notifications
+- iOS push notifications
